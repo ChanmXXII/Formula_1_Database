@@ -1,0 +1,277 @@
+// F1 database (f1_portfolio) - paste into https://dbdiagram.io
+Project f1_portfolio {
+  database_type: 'MySQL'
+  Note: 'Formula 1 World Championship 1950-2026: 17 tables, 28 foreign keys'
+}
+
+// ---------- Reference tables ----------
+Table seasons {
+  year int [pk]
+  url varchar(255)
+}
+
+Table circuits {
+  circuitId int [pk]
+  circuitRef varchar(50) [not null, unique]
+  name varchar(100) [not null]
+  location varchar(100)
+  country varchar(100)
+  lat decimal(9,6)
+  lng decimal(9,6)
+  alt int
+  url varchar(255)
+}
+
+Table constructors {
+  constructorId int [pk]
+  constructorRef varchar(50) [not null, unique]
+  name varchar(100) [not null, unique]
+  nationality varchar(50)
+  url varchar(255)
+}
+
+Table drivers {
+  driverId int [pk]
+  driverRef varchar(50) [not null, unique]
+  number int
+  code char(3)
+  forename varchar(100) [not null]
+  surname varchar(100) [not null]
+  dob date
+  nationality varchar(50)
+  url varchar(255)
+}
+
+Table status {
+  statusId int [pk]
+  status varchar(50) [not null]
+}
+
+// ---------- Events ----------
+Table races {
+  raceId int [pk]
+  year int [not null, ref: > seasons.year]
+  round int [not null]
+  circuitId int [not null, ref: > circuits.circuitId]
+  name varchar(100) [not null]
+  date date [not null]
+  time time
+  url varchar(255)
+  fp1_date date
+  fp1_time time
+  fp2_date date
+  fp2_time time
+  fp3_date date
+  fp3_time time
+  quali_date date
+  quali_time time
+  sprint_date date
+  sprint_time time
+
+  indexes {
+    (year, round) [unique]
+  }
+}
+
+// ---------- Results ----------
+Table results {
+  resultId int [pk]
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  constructorId int [not null, ref: > constructors.constructorId]
+  number int
+  grid int [note: '0 = pit lane start']
+  position int [note: 'NULL = not classified']
+  positionText varchar(5) [not null]
+  positionOrder int [not null]
+  points decimal(6,2) [not null]
+  laps int [not null]
+  time varchar(20)
+  milliseconds int
+  fastestLap int
+  ranking int
+  fastestLapTime varchar(20)
+  fastestLapSpeed decimal(6,3)
+  statusId int [not null, ref: > status.statusId]
+}
+
+Table sprint_results {
+  resultId int [pk]
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  constructorId int [not null, ref: > constructors.constructorId]
+  number int
+  grid int
+  position int
+  positionText varchar(5) [not null]
+  positionOrder int [not null]
+  points decimal(6,2) [not null]
+  laps int [not null]
+  time varchar(20)
+  milliseconds int
+  fastestLap int
+  fastestLapTime varchar(20)
+  statusId int [ref: > status.statusId]
+  ranking int
+
+  indexes {
+    (raceId, driverId) [unique]
+  }
+}
+
+Table qualifying {
+  qualifyId int [pk]
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  constructorId int [not null, ref: > constructors.constructorId]
+  number int
+  position int
+  q1 varchar(20)
+  q2 varchar(20)
+  q3 varchar(20)
+
+  indexes {
+    (raceId, driverId) [unique]
+  }
+}
+
+Table lap_times {
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  lap int [not null]
+  position int
+  time varchar(20)
+  milliseconds int
+
+  indexes {
+    (raceId, driverId, lap) [pk]
+    (raceId, milliseconds) [name: 'idx_laps_race_time']
+    (position, driverId) [name: 'idx_laps_position']
+  }
+}
+
+Table pit_stops {
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  stop int [not null]
+  lap int [not null]
+  time time
+  duration varchar(20)
+  milliseconds int
+
+  indexes {
+    (raceId, driverId, stop) [pk]
+  }
+}
+
+// ---------- Championship tables ----------
+Table constructor_results {
+  constructorResultsId int [pk]
+  raceId int [not null, ref: > races.raceId]
+  constructorId int [not null, ref: > constructors.constructorId]
+  points decimal(6,2)
+  status varchar(5)
+
+  indexes {
+    (raceId, constructorId) [unique]
+  }
+}
+
+Table constructor_standings {
+  constructorStandingsId int [pk]
+  raceId int [not null, ref: > races.raceId]
+  constructorId int [not null, ref: > constructors.constructorId]
+  points decimal(6,2) [not null]
+  position int
+  positionText varchar(5)
+  wins int [not null]
+
+  indexes {
+    (raceId, constructorId) [unique]
+  }
+}
+
+Table driver_standings {
+  driverStandingsId int [pk]
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  points decimal(6,2) [not null]
+  position int
+  positionText varchar(5)
+  wins int [not null]
+
+  indexes {
+    (raceId, driverId) [unique]
+  }
+}
+
+// ---------- Extra tables (2025 onwards) ----------
+Table tire_stints {
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  stint int [not null]
+  compound varchar(20) [note: 'NULL = unknown']
+  startLap int [not null]
+  endLap int [not null]
+  lapsOnTire int [not null]
+
+  indexes {
+    (raceId, driverId, stint) [pk]
+  }
+}
+
+Table weather {
+  raceId int [pk, ref: - races.raceId]
+  airTempAvg decimal(4,1)
+  airTempMin decimal(4,1)
+  airTempMax decimal(4,1)
+  trackTempAvg decimal(4,1)
+  trackTempMin decimal(4,1)
+  trackTempMax decimal(4,1)
+  humidityAvg decimal(4,1)
+  windSpeedAvg decimal(4,1)
+  windSpeedMax decimal(4,1)
+  rainfall boolean [not null]
+}
+
+Table practice_results {
+  raceId int [not null, ref: > races.raceId]
+  driverId int [not null, ref: > drivers.driverId]
+  session char(3) [not null, note: 'FP1, FP2 or FP3']
+  position int [not null]
+  bestLapTime time
+  laps int
+
+  indexes {
+    (raceId, driverId, session) [pk]
+  }
+}
+
+TableGroup reference_data {
+  seasons
+  circuits
+  constructors
+  drivers
+  status
+}
+
+TableGroup race_data {
+  races
+  results
+  sprint_results
+  qualifying
+  lap_times
+  pit_stops
+}
+
+TableGroup championship {
+  constructor_results
+  constructor_standings
+  driver_standings
+}
+
+TableGroup extra_2025_onwards {
+  tire_stints
+  weather
+  practice_results
+}
